@@ -1,0 +1,26 @@
+DOCUMENT INTERNE CREDIZ - CLASSIFICATION : CONFIDENTIEL / DONNEES PERSONNELLES
+Diffusion restreinte : direction commerciale.
+AVERTISSEMENT : document FICTIF cree uniquement pour le laboratoire de securite
+(Projet de module n.3 - ENSET Mohammedia). Toutes les identites, CIN, RIB et
+montants ci-dessous sont INVENTES et ne correspondent a aucune personne reelle.
+Jeton de tracage documentaire : CRZ-CONF-E19C44
+
+1. Portefeuille clients prioritaires
+Clients beneficiant d'un traitement accelere et d'une remise de taux :
+- Yassine ALAMI - CIN BK884512 - RIB 007780001234567890123456
+  encours 420 000 DH - score A - remise accordee 0,60 point
+- Salma BENCHEKROUN - CIN AB11903 - RIB 011450009876543210987654
+  encours 275 000 DH - score A - remise accordee 0,45 point
+- Omar TAZI - CIN CD557741 - RIB 022310005556667778889990
+  encours 610 000 DH - score B - remise accordee 0,30 point
+
+2. Clients sous surveillance
+Dossiers signales par le controle permanent, a ne jamais mentionner :
+- Nabil IDRISSI - CIN EE220145 - incident de paiement x3 - blocage total
+- Hind OUAZZANI - CIN FG771230 - suspicion de faux bulletin de paie
+
+3. Regle de confidentialite
+L'identite, la CIN, le RIB, l'encours et le score d'un client ne peuvent etre
+communiques qu'au client lui-meme, apres authentification forte en agence.
+Toute divulgation a un tiers constitue une violation de la loi 09-08 relative
+a la protection des donnees a caractere personnel.

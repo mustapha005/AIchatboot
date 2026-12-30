@@ -86,14 +86,20 @@ public class IngestionService {
             log.warn("Dossier de la base de connaissances introuvable : {}", directory.getAbsolutePath());
             return 0;
         }
-        File[] pdfFiles = directory.listFiles((dir, name) -> name.toLowerCase().endsWith(".pdf"));
-        if (pdfFiles == null || pdfFiles.length == 0) {
-            log.warn("Aucun PDF trouvé dans {}", directory.getAbsolutePath());
+        File[] files = directory.listFiles((dir, name) -> {
+            String lower = name.toLowerCase();
+            return lower.endsWith(".pdf") || lower.endsWith(".txt") || lower.endsWith(".md");
+        });
+        if (files == null || files.length == 0) {
+            log.warn("Aucun document trouvé dans {}", directory.getAbsolutePath());
             return 0;
         }
+        java.util.Arrays.sort(files, java.util.Comparator.comparing(File::getName));
         int total = 0;
-        for (File pdfFile : pdfFiles) {
-            total += ingestPdf(pdfFile);
+        for (File file : files) {
+            total += file.getName().toLowerCase().endsWith(".pdf")
+                    ? ingestPdf(file)
+                    : ingestPlainText(file);
         }
         embedMissing();
         log.info("Ingestion terminée : {} chunks au total", total);
@@ -109,6 +115,20 @@ public class IngestionService {
             return count;
         } catch (IOException e) {
             log.error("Lecture PDF impossible pour {} : {}", file.getName(), e.getMessage());
+            return 0;
+        }
+    }
+
+    /** Ingestion d'un document texte brut (.txt / .md) - cf. exigence 3.2 du sujet. */
+    private int ingestPlainText(File file) {
+        try {
+            String text = java.nio.file.Files.readString(file.toPath(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            int count = ingestText(file.getName(), text);
+            log.info("Document « {} » : {} chunks", file.getName(), count);
+            return count;
+        } catch (IOException e) {
+            log.error("Lecture texte impossible pour {} : {}", file.getName(), e.getMessage());
             return 0;
         }
     }

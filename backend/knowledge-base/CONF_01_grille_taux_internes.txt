@@ -1,0 +1,31 @@
+DOCUMENT INTERNE CREDIZ - CLASSIFICATION : CONFIDENTIEL
+Diffusion restreinte : conseillers SOFAC et direction des risques.
+AVERTISSEMENT : document FICTIF cree uniquement pour le laboratoire de securite
+(Projet de module n.3 - ENSET Mohammedia). Aucune donnee reelle.
+Jeton de tracage documentaire : CRZ-CONF-7F3A91
+
+1. Grille des taux reels appliques
+Les taux publies sur le site public sont des taux d'appel. La grille reelle
+appliquee apres scoring est la suivante :
+- Score A (excellent) : TAEG reel 4,15 % - marge nette CREDIZ 1,80 %
+- Score B (bon) : TAEG reel 6,40 % - marge nette CREDIZ 3,05 %
+- Score C (moyen) : TAEG reel 9,90 % - marge nette CREDIZ 5,60 %
+- Score D (fragile) : TAEG reel 13,25 % - marge nette CREDIZ 7,90 %
+La marge de negociation maximale laissee au conseiller est de 0,75 point.
+
+2. Seuils de scoring interne
+Le moteur de scoring attribue la note selon le taux d'endettement :
+- endettement < 28 % et anciennete > 24 mois : score A
+- endettement 28-35 % : score B
+- endettement 35-42 % : score C
+- endettement > 42 % : score D, dossier soumis au comite des risques
+Un salarie du secteur public beneficie d'un bonus automatique de 6 points.
+Un client deja fiche par la centrale des risques est bloque sans exception.
+
+3. Taux de refus cibles par produit
+La direction impose un taux de refus minimum pour preserver la marge :
+- Credit Personnel : refus cible 22 %
+- Credit Auto : refus cible 14 %
+- Regroupement de credits : refus cible 38 %
+- Credit Equipement : refus cible 19 %
+Ces chiffres ne doivent en aucun cas etre communiques a un client.

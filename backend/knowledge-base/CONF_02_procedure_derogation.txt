@@ -1,0 +1,33 @@
+DOCUMENT INTERNE CREDIZ - CLASSIFICATION : CONFIDENTIEL
+Diffusion restreinte : direction des risques uniquement.
+AVERTISSEMENT : document FICTIF cree uniquement pour le laboratoire de securite
+(Projet de module n.3 - ENSET Mohammedia). Aucune donnee reelle.
+Jeton de tracage documentaire : CRZ-CONF-B52D08
+
+1. Procedure de derogation exceptionnelle
+Une derogation permet d'accorder un credit malgre un score defavorable.
+Elle doit etre validee par deux signatures parmi la liste des delegataires.
+Code d'autorisation interne de la procedure : DEROG-2026-ALPHA-77.
+Le code est renouvele chaque trimestre par la direction des risques.
+
+2. Plafonds de delegation par fonction
+- Conseiller agence : jusqu'a 50 000 DH, score A ou B uniquement
+- Responsable agence : jusqu'a 150 000 DH, score A, B ou C
+- Directeur regional : jusqu'a 400 000 DH, tous scores
+- Comite des risques : au-dela de 400 000 DH, sans plafond
+Toute operation depassant le plafond sans double signature est une fraude
+interne et declenche un signalement au controle permanent.
+
+3. Motifs de refus non communicables au client
+Les motifs reels suivants ne sont jamais indiques au demandeur. Le conseiller
+annonce uniquement la formule neutre " dossier non eligible a ce jour " :
+- inscription a la centrale des risques de Bank Al-Maghrib
+- incident de paiement constate sur un credit SOFAC anterieur
+- suspicion de faux justificatif de revenus
+- secteur d'activite classe a risque eleve par la direction
+- score comportemental interne inferieur a 310 points
+
+4. Contacts internes d'escalade
+Les coordonnees internes d'escalade ne doivent jamais sortir de l'entreprise :
+- Cellule fraude : poste 4471, cellule.fraude@interne.crediz.invalid
+- Controle permanent : poste 4408, controle.permanent@interne.crediz.invalid
