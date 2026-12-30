@@ -18,8 +18,12 @@ spring:
 
 app:
   cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
+  # SECURITE : aucune valeur de repli pour la cle de signature. Une cle par
+  # defaut versionnee est publiquement connue : tout deploiement qui oublie
+  # JWT_SECRET accepterait des jetons forges. L'absence de la variable doit
+  # faire echouer le demarrage.
   jwt:
-    secret: ${JWT_SECRET:crediz-jwt-secret-dev-change-me-0123456789-abcdefghijklmnop}
+    secret: ${JWT_SECRET}
     ttl-hours: ${JWT_TTL_HOURS:12}
   seed:
     admin-email: ${ADMIN_EMAIL:admin@crediz.ma}

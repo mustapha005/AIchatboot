@@ -19,12 +19,28 @@
 
   <properties>
     <java.version>17</java.version>
+
+    <!-- SECURITE (scan Trivy) : surcharges de versions gerees par le BOM
+         Spring Boot. Elles restent dans la meme ligne mineure que les versions
+         d'origine, donc compatibles binairement avec Spring Boot 3.3.5.
+         - tomcat 10.1.31 -> 10.1.62 : corrige 9 CVE CRITICAL et 16 HIGH
+           (la 10.1.62 est la plus ancienne 10.1.x couvrant toutes les CVE
+           remontees sur tomcat-embed-core).
+         - jackson 2.17.2 -> 2.18.11 : corrige 8 CVE HIGH. -->
+    <tomcat.version>10.1.62</tomcat.version>
+    <jackson-bom.version>2.18.11</jackson-bom.version>
   </properties>
 
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <!-- Tests unitaires des controles de securite (JUnit 5 + Mockito). -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

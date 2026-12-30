@@ -1,0 +1,11 @@
+# Configuration Trivy partagee entre les executions locales et la CI,
+# pour que le resultat obtenu sur le poste du developpeur soit celui
+# obtenu dans la chaine d'integration.
+scan:
+  skip-dirs:
+    - frontend/node_modules
+    - backend/target
+    - .git
+
+secret:
+  config: trivy-secret.yaml

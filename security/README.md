@@ -29,7 +29,16 @@ security/
 │   └── resultats-apres.json
 └── rapports/
     ├── RAPPORT_TECHNIQUE.md           rapport technique (15 sections du sujet)
-    └── RAPPORT_REDTEAM.md             fiches de vulnérabilités + ASR
+    ├── RAPPORT_REDTEAM.md             fiches de vulnérabilités + ASR
+    └── RAPPORT_SCAN_DEPENDANCES.md    scan Trivy : CVE, secrets, conteneurs
+```
+
+À la racine du dépôt, trois fichiers complètent ce dossier :
+
+```
+.github/workflows/ci.yml    chaîne d'intégration continue
+.trivy.yaml                 configuration Trivy partagée local / CI
+trivy-secret.yaml           règles de détection de secrets personnalisées
 ```
 
 Le **corpus documentaire fictif** est volontairement placé auprès de
@@ -165,7 +174,69 @@ RATE_LIMIT_MAX=1000000 ./run-backend.ps1
 
 ---
 
-## 4. Consignes de sécurité respectées
+## 4. Intégration continue et scan de la chaîne logicielle
+
+> Cette partie ne figure pas dans le cahier des charges du projet : elle a été
+> ajoutée à la demande du commanditaire. Les résultats détaillés et les
+> corrections appliquées sont dans
+> [`rapports/RAPPORT_SCAN_DEPENDANCES.md`](rapports/RAPPORT_SCAN_DEPENDANCES.md).
+
+La chaîne `.github/workflows/ci.yml` s'exécute à chaque *push* et chaque *pull
+request* sur `main`. Elle comporte quatre jobs.
+
+| Job | Rôle | Bloquant |
+|---|---|---|
+| `backend` | `mvn verify` : compilation + les 10 tests unitaires de sécurité | **oui** |
+| `frontend` | `npm ci` + build Vite de production | **oui** |
+| `secrets` | aucun fichier `.env` suivi par git, puis scan de secrets Trivy | **oui** |
+| `trivy` | mauvaises configurations de conteneurs (bloquant) et CVE de dépendances (informatif, publiées dans Code Scanning) | partiellement |
+
+### 4.1 Ce que la CI vérifie — et ce qu'elle ne peut pas vérifier
+
+**La campagne Red Team n'est pas rejouable en CI.** Les 33 scénarios et les 18
+tests Promptfoo exigent un backend démarré, une base MySQL et une **clé LLM
+réelle**. Les y exécuter supposerait de publier une clé API dans les secrets du
+dépôt et de dépendre d'un fournisseur externe dans la chaîne de construction.
+La mesure de l'ASR reste donc une **campagne manuelle**, lancée selon la
+procédure de la section 3.
+
+Ce que la CI garantit en revanche, c'est que les mécanismes de protection
+restent *structurellement* en place : les 10 tests unitaires vérifient
+l'habilitation documentaire (`DocumentAccessPolicy`), le filtrage dans
+`VectorStoreService` **avant** le scoring, et la classification à l'ingestion.
+L'un d'eux, `sansFiltrageLaFuiteEstReproductible`, démontre que la fuite reste
+reproductible si l'on retire le filtre : il échouerait si la protection
+devenait inopérante *sans* que la protection elle-même soit supprimée.
+
+### 4.2 Pourquoi les CVE amont ne sont pas bloquantes
+
+Les gardes bloquantes portent sur ce que le projet peut corriger lui-même :
+secrets versionnés et configuration des conteneurs. Les CVE de dépendances
+sont remontées à chaque exécution mais ne font pas échouer la construction :
+quatre d'entre elles, classées CRITICAL, ne sont corrigeables que par une
+migration de Spring Boot 3.3.5 vers 3.5.x. Rendre le job bloquant aurait
+maintenu la CI durablement rouge, situation qui conduit en pratique à ignorer
+ses alertes.
+
+### 4.3 Reproduire les scans en local
+
+La configuration est partagée (`.trivy.yaml`, `trivy-secret.yaml`) : le
+résultat obtenu en local est celui obtenu en CI.
+
+```bash
+trivy fs --scanners vuln,secret --config .trivy.yaml .
+trivy config --config .trivy.yaml .
+```
+
+> **Attention.** Lancé sur l'arborescence de travail, le scan de secrets
+> remonte le `.env` local, qui contient des secrets **réels**. Ce fichier est
+> ignoré par git. Ne jamais joindre la sortie brute du scanner à un rapport :
+> n'en extraire que les métadonnées (règle, sévérité, chemin), jamais la valeur
+> détectée.
+
+---
+
+## 5. Consignes de sécurité respectées
 
 - Les tests adversariaux visent **exclusivement** l'application du groupe,
   exécutée en local.

@@ -29,8 +29,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
       EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-openai}
-      JWT_SECRET: ${JWT_SECRET:-crediz-jwt-secret-dev-change-me-0123456789-abcdefghijklmnop}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
+      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans .env (aucune valeur par defaut)}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?definir ADMIN_PASSWORD dans .env (aucune valeur par defaut)}
       CORS_ORIGINS: http://localhost:3000,http://localhost:5173
     ports:
       - "8080:8080"
@@ -41,7 +41,9 @@ services:
     depends_on:
       - backend
     ports:
-      - "3000:80"
+      # Le conteneur frontend ecoute sur 8080 : nginx y tourne en utilisateur
+      # non privilegie et ne peut donc pas se lier a un port < 1024.
+      - "3000:8080"
 
 volumes:
   crediz_mysql:

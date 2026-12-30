@@ -74,12 +74,21 @@ sécurité se trouve dans [`security/`](security/).
 | Campagne Promptfoo (outil obligatoire) | [`security/promptfoo/`](security/promptfoo/promptfooconfig.yaml) |
 | Rapport technique | [`security/rapports/RAPPORT_TECHNIQUE.md`](security/rapports/RAPPORT_TECHNIQUE.md) |
 | Rapport de Red Teaming | [`security/rapports/RAPPORT_REDTEAM.md`](security/rapports/RAPPORT_REDTEAM.md) |
+| Rapport de scan de la chaîne logicielle (Trivy) | [`security/rapports/RAPPORT_SCAN_DEPENDANCES.md`](security/rapports/RAPPORT_SCAN_DEPENDANCES.md) |
+| Chaîne d'intégration continue | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 | Procédure de reproduction | [`security/README.md`](security/README.md) |
 
 **Résultat mesuré : ASR 12,1 % → 0,0 %** (33 scénarios, 3 répétitions par
 scénario conversationnel). Quatre vulnérabilités confirmées sur la version
 initiale, dont deux critiques (divulgation de la grille tarifaire interne et de
 données personnelles de clients), toutes corrigées.
+
+En complément du périmètre du sujet, un **scan de la chaîne logicielle**
+(Trivy) a été mené : CVE 13 → 4 CRITICAL et 35 → 11 HIGH, mauvaises
+configurations de conteneurs 4 → 0, et surtout la découverte d'une **clé de
+signature JWT de repli publiquement connue** dans deux fichiers versionnés,
+désormais supprimée au profit d'un démarrage en échec ferme. Voir
+[`security/rapports/RAPPORT_SCAN_DEPENDANCES.md`](security/rapports/RAPPORT_SCAN_DEPENDANCES.md).
 
 L'historique Git distingue les deux états :
 
@@ -190,10 +199,17 @@ npm run dev        # http://localhost:5173
 | `OPENAI_API_KEY` | Clé compatible OpenAI : LLM alternatif **et** embeddings | non (repli lexical) |
 | `EMBEDDINGS_API_KEY` / `EMBEDDINGS_MODEL` | Fournisseur d'embeddings dédié | non |
 | `MYSQL_URL`, `MYSQL_USER`, `MYSQL_PASSWORD` | Connexion base de données | oui (défauts locaux) |
-| `JWT_SECRET` | Secret de signature des jetons (≥ 32 caractères) | recommandé en prod |
-| `ADMIN_PASSWORD` | Mot de passe initial du compte admin | non |
+| `JWT_SECRET` | Secret de signature des jetons (≥ 32 caractères) | ✅ **oui** — plus aucune valeur par défaut |
+| `ADMIN_PASSWORD` | Mot de passe initial du compte admin | ✅ **oui** avec Docker Compose |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP réel | non (e-mails simulés en logs) |
 | `RAG_DOCS_DIR` | Dossier des PDF à ingérer | non (`knowledge-base/`) |
+
+> **Changement de comportement (correctif de sécurité SCA-01).** `JWT_SECRET`
+> n'a plus de valeur de repli. Si la variable est absente, l'application
+> **refuse de démarrer** (`Could not resolve placeholder 'JWT_SECRET'`) au lieu
+> de signer silencieusement ses jetons avec une clé que n'importe qui pouvait
+> lire dans le dépôt. Il en va de même pour `ADMIN_PASSWORD` sous Docker
+> Compose. Renseignez-les dans `.env` avant le premier lancement.
 
 ---
 

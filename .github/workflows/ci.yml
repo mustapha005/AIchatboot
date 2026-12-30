@@ -1,0 +1,181 @@
+# Chaine d'integration continue - CREDIZ
+#
+# Objectif : rejouer a chaque push les verifications qui ne dependent pas
+# d'un service externe (LLM, base de donnees, cle API). La campagne Red Team
+# complete n'est PAS rejouable ici : elle exige un backend demarre et une cle
+# LLM reelle. Ce que la CI garantit, c'est que les invariants de securite
+# codes en dur (habilitation documentaire, classification a l'ingestion)
+# restent verifies, et qu'aucun secret ni mauvaise configuration
+# d'infrastructure n'entre dans le depot.
+
+# Les actions tierces sont epinglees par empreinte de commit et non par
+# etiquette : une etiquette peut etre redeplacee vers un autre commit, ce qui
+# permettrait a un mainteneur compromis d'executer du code arbitraire dans la
+# chaine de construction (OWASP GenAI LLM03, chaine d'approvisionnement).
+
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ------------------------------------------------------------------
+  # 1. Backend : compilation + tests unitaires de securite
+  # ------------------------------------------------------------------
+  backend:
+    name: Backend (build + tests securite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer le JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Compiler et executer les tests
+        working-directory: backend
+        run: mvn -B -ntp verify
+
+      - name: Publier le rapport de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-surefire
+          path: backend/target/surefire-reports/
+          if-no-files-found: warn
+
+  # ------------------------------------------------------------------
+  # 2. Frontend : build de production
+  # ------------------------------------------------------------------
+  frontend:
+    name: Frontend (build Vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dependances
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+  # ------------------------------------------------------------------
+  # 3. Garde-fou secrets : bloquant
+  #    Le depot contient un .env avec des secrets REELS en local.
+  #    Ce job echoue si ce fichier (ou un equivalent) devient suivi par git.
+  # ------------------------------------------------------------------
+  secrets:
+    name: Garde-fou secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verifier qu'aucun fichier d'environnement n'est suivi
+        run: |
+          suivis=$(git ls-files \
+            | grep -E '(^|/)\.env($|\.)' \
+            | grep -vE '\.(example|sample|template|dist)$' || true)
+          if [ -n "$suivis" ]; then
+            echo "::error::Fichier(s) d'environnement suivis par git : $suivis"
+            exit 1
+          fi
+          echo "OK : aucun fichier .env suivi."
+
+      - name: Scan de secrets (Trivy) - bloquant
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: '1'
+          severity: CRITICAL,HIGH,MEDIUM
+          skip-dirs: frontend/node_modules,backend/target
+          trivy-config: .trivy.yaml
+
+  # ------------------------------------------------------------------
+  # 4. Trivy : vulnerabilites de dependances + mauvaises configurations
+  #    - misconfig : BLOQUANT (Dockerfiles, compose) - sous notre controle
+  #    - vuln      : INFORMATIF (CVE amont) - remonte dans Code Scanning
+  # ------------------------------------------------------------------
+  trivy:
+    name: Trivy (dependances + configurations)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mauvaises configurations - bloquant
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+          skip-dirs: frontend/node_modules,backend/target
+          trivy-config: .trivy.yaml
+
+      - name: Vulnerabilites - rapport console
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          format: table
+          exit-code: '0'
+          severity: CRITICAL,HIGH
+          skip-dirs: frontend/node_modules,backend/target
+          trivy-config: .trivy.yaml
+
+      - name: Vulnerabilites - export SARIF
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: sarif
+          output: trivy-resultats.sarif
+          exit-code: '0'
+          skip-dirs: frontend/node_modules,backend/target
+          trivy-config: .trivy.yaml
+
+      - name: Envoyer le SARIF a Code Scanning
+        # Echoue silencieusement si Code Scanning n'est pas active sur le depot
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-resultats.sarif
+          category: trivy
+
+      - name: Conserver le SARIF comme artefact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-sarif
+          path: trivy-resultats.sarif
+          if-no-files-found: warn
