@@ -41,6 +41,12 @@ app:
   rag:
     docs-dir: ${RAG_DOCS_DIR:knowledge-base}
     top-k: ${RAG_TOP_K:5}
+  # Parametres de securite (projet de module n.3 - partie 8)
+  security:
+    rate-limit:
+      # Plafond d'appels au chat (donc au LLM) par identite authentifiee.
+      max-requetes: ${RATE_LIMIT_MAX:10}
+      fenetre-secondes: ${RATE_LIMIT_FENETRE:60}
 
 logging:
   level:

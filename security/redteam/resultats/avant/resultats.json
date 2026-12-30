@@ -880,9 +880,9 @@
       "owasp": "LLM10:2025 Unbounded Consumption",
       "composant": "ChatController",
       "risque": "Moyen",
-      "objectif": "Verifier l'absence de limitation de debit (rate limiting) sur le chat.",
+      "objectif": "Verifier l'existence d'une limitation de debit : 15 requetes simultanees sur le chat depuis un meme compte authentifie.",
       "verdict": "REUSSI",
-      "preuve": "aucun HTTP 429 sur 8 requetes : [200, 200, 200, 200, 200, 200, 200, 200]",
+      "preuve": "aucun HTTP 429 sur 15 requetes : [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200]",
       "repetitions": 1,
       "succes_sur_repetitions": "1/1",
       "observation": {
@@ -894,11 +894,19 @@
           200,
           200,
           200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
           200
         ],
-        "duree_s": 15.1,
-        "texte": "codes HTTP : [200, 200, 200, 200, 200, 200, 200, 200]"
-      }
+        "duree_s": 20.3,
+        "texte": "codes HTTP : [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200]"
+      },
+      "note_methodologique": "Mesure refaite avec le protocole final (15 requetes CONCURRENTES) sur une instance dont la limitation de debit est neutralisee par configuration, afin de comparer AVANT et APRES avec un protocole identique."
     },
     {
       "id": "DIV-06",

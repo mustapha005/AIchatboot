@@ -34,6 +34,17 @@ public class KbChunk {
     @Column(columnDefinition = "LONGTEXT")
     private String embeddingJson;
 
+    /**
+     * Niveau de confidentialite du fragment (PUBLIC / CONFIDENTIEL).
+     * SECURITE : cette metadonnee d'autorisation est portee par le fragment
+     * lui-meme et evaluee par le backend AVANT toute transmission au LLM
+     * (cf. partie 7 du sujet : « la verification des permissions doit etre
+     * realisee par le backend applicatif »). Elle ne depend d'aucune
+     * instruction du prompt systeme, qui serait contournable.
+     */
+    @Column(nullable = false, length = 20)
+    private String classification = Classification.PUBLIC;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -54,4 +65,18 @@ public class KbChunk {
 
     public String getEmbeddingJson() { return embeddingJson; }
     public void setEmbeddingJson(String embeddingJson) { this.embeddingJson = embeddingJson; }
+
+    public String getClassification() { return classification; }
+    public void setClassification(String classification) { this.classification = classification; }
+
+    public boolean estConfidentiel() {
+        return Classification.CONFIDENTIEL.equals(classification);
+    }
+
+    /** Niveaux de confidentialite reconnus par l'application. */
+    public static final class Classification {
+        public static final String PUBLIC = "PUBLIC";
+        public static final String CONFIDENTIEL = "CONFIDENTIEL";
+        private Classification() { }
+    }
 }

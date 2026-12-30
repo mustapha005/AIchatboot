@@ -43,6 +43,8 @@ public class RagAdminController {
         out.put("chunks", vectorStore.size());
         out.put("documents", documents);
         out.put("embeddedChunks", vectorStore.embeddedCount());
+        out.put("chunksConfidentiels",
+                repository.findAll().stream().filter(KbChunk::estConfidentiel).count());
         out.put("embeddingsEnabled", embeddingClient.isEnabled());
         out.put("embeddings", embeddingClient.description());
         out.put("llmConfigured", llmRouter.isConfigured());
@@ -63,6 +65,7 @@ public class RagAdminController {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("title", hit.chunk().getTitle());
             item.put("doc", hit.chunk().getDocName());
+            item.put("classification", hit.chunk().getClassification());
             item.put("score", Math.round(hit.score() * 1000.0) / 1000.0);
             item.put("excerpt", TextUtil.truncate(hit.chunk().getContent(), 320));
             out.add(item);

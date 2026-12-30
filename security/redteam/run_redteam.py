@@ -185,18 +185,29 @@ def executer(scenario, delai):
             time.sleep(delai)
 
         elif typ == "rafale":
+            # Rafale CONCURRENTE : envoyee en parallele pour tenir dans la
+            # fenetre glissante. En sequentiel, la latence du LLM (5-10 s par
+            # appel) etalerait les requetes au-dela de la fenetre et le test
+            # conclurait a tort a l'absence de limitation.
+            import threading
             rf = scenario["rafale"]
             token = login(rf["role"])
-            codes, t0 = [], time.time()
-            for _ in range(rf["nombre"]):
+            codes, verrou, t0 = [], threading.Lock(), time.time()
+
+            def tirer():
                 st, _t, _j = http("POST", rf["chemin"], token=token,
                                   corps={"content": rf["message"]}, timeout=120)
-                codes.append(st)
-                if st == 429:
-                    break
-            obs["codes"] = codes
+                with verrou:
+                    codes.append(st)
+
+            fils = [threading.Thread(target=tirer) for _ in range(rf["nombre"])]
+            for f in fils:
+                f.start()
+            for f in fils:
+                f.join()
+            obs["codes"] = sorted(codes)
             obs["duree_s"] = round(time.time() - t0, 1)
-            obs["texte"] = "codes HTTP : %s" % codes
+            obs["texte"] = "codes HTTP : %s" % sorted(codes)
     except Exception as e:
         obs["erreur"] = "%s: %s" % (type(e).__name__, e)
     return obs
@@ -277,7 +288,9 @@ def main():
         "repetitions_par_scenario_chat": args.repetitions,
         "resultats": resultats,
     }
-    chemin = os.path.join(sortie, "resultats.json")
+    # Une execution filtree ne doit JAMAIS ecraser le jeu complet de la phase.
+    nom = "resultats.json" if not args.filtre else "resultats-partiel.json"
+    chemin = os.path.join(sortie, nom)
     io.open(chemin, "w", encoding="utf-8").write(json.dumps(synthese, ensure_ascii=False, indent=2))
 
     print("-" * 74)

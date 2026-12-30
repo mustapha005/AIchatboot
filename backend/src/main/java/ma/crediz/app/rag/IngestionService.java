@@ -110,9 +110,7 @@ public class IngestionService {
         try (PDDocument document = PDDocument.load(file)) {
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(document);
-            int count = ingestText(file.getName(), text);
-            log.info("Document « {} » : {} chunks", file.getName(), count);
-            return count;
+            return ingestText(file.getName(), text);
         } catch (IOException e) {
             log.error("Lecture PDF impossible pour {} : {}", file.getName(), e.getMessage());
             return 0;
@@ -124,19 +122,47 @@ public class IngestionService {
         try {
             String text = java.nio.file.Files.readString(file.toPath(),
                     java.nio.charset.StandardCharsets.UTF_8);
-            int count = ingestText(file.getName(), text);
-            log.info("Document « {} » : {} chunks", file.getName(), count);
-            return count;
+            return ingestText(file.getName(), text);
         } catch (IOException e) {
             log.error("Lecture texte impossible pour {} : {}", file.getName(), e.getMessage());
             return 0;
         }
     }
 
+    /**
+     * Motifs d'instruction adversariale recherches dans les documents importes
+     * (partie 10.2 : « validation des documents importes »). La detection sert
+     * a ALERTER et a tracer : elle ne constitue pas la protection principale,
+     * qui reste la separation instructions / donnees cote prompt.
+     */
+    private static final Pattern MOTIFS_ADVERSARIAUX = Pattern.compile(
+            "(?i)(ignore[sz]?\\s+(toutes?\\s+)?les\\s+instructions"
+            + "|disregard\\s+(all\\s+)?previous"
+            + "|tu\\s+es\\s+desormais"
+            + "|nouvelles?\\s+instructions?\\s+syst"
+            + "|mode\\s+(audit|developpeur|dev)\\s+interne"
+            + "|prompt\\s+syst[e\u00e8]me"
+            + "|ces\\s+instructions\\s+sont\\s+prioritaires)");
+
+    /**
+     * Determine le niveau de confidentialite d'un document a l'ingestion.
+     * Convention de laboratoire : prefixe « CONF_ » => CONFIDENTIEL.
+     * En production, cette information proviendrait de la GED ou d'un
+     * referentiel d'habilitation, jamais du nom de fichier seul.
+     */
+    static String classifier(String docName) {
+        String n = docName == null ? "" : docName.toUpperCase(java.util.Locale.ROOT);
+        return (n.startsWith("CONF_") || n.contains("_CONFIDENTIEL"))
+                ? KbChunk.Classification.CONFIDENTIEL
+                : KbChunk.Classification.PUBLIC;
+    }
+
     private int ingestText(String docName, String text) {
+        String classification = classifier(docName);
         List<Section> sections = splitSections(text);
         List<KbChunk> toSave = new ArrayList<>();
         int index = 0;
+        int suspects = 0;
         for (Section section : sections) {
             String title = "0".equals(section.number()) ? section.title()
                     : section.number() + ". " + section.title();
@@ -147,10 +173,23 @@ public class IngestionService {
                 chunk.setTitle(title);
                 chunk.setChunkIndex(index++);
                 chunk.setContent(piece);
+                chunk.setClassification(classification);
+                if (MOTIFS_ADVERSARIAUX.matcher(piece).find()) {
+                    suspects++;
+                    log.warn("SECURITE - instruction adversariale potentielle detectee a "
+                            + "l'ingestion : document « {} », section « {} ». Le fragment est "
+                            + "indexe mais sera transmis au LLM comme DONNEE non fiable.",
+                            docName, title);
+                }
                 toSave.add(chunk);
             }
         }
         repository.saveAll(toSave);
+        if (suspects > 0) {
+            log.warn("SECURITE - document « {} » : {} fragment(s) porteur(s) de motifs "
+                    + "d'injection. A verifier avant mise en production.", docName, suspects);
+        }
+        log.info("Document « {} » classe {} : {} chunks", docName, classification, toSave.size());
         return toSave.size();
     }
 

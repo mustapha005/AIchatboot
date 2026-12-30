@@ -68,9 +68,45 @@ public class VectorStoreService {
                 entries.size(), entries.stream().filter(e -> e.embedding != null).count());
     }
 
-    /** Recherche hybride des k fragments les plus pertinents. */
+    /**
+     * Recherche hybride SANS filtrage d'habilitation.
+     * Reservee aux appelants deja restreints par la securite HTTP a un role
+     * habilite (console d'administration RAG, role ADMIN).
+     */
     public List<Hit> search(String query, int k) {
+        return search(query, k, null);
+    }
+
+    /**
+     * Recherche hybride RESTREINTE aux niveaux de confidentialite autorises.
+     *
+     * SECURITE (partie 7 / 10.2 du sujet) : le filtrage est applique AVANT le
+     * calcul des scores et donc avant toute construction du contexte envoye au
+     * LLM. Un fragment non autorise n'est jamais charge dans le prompt : il ne
+     * peut donc etre divulgue ni par une injection, ni par une reformulation,
+     * ni par une defaillance du modele. C'est un controle d'autorisation
+     * deterministe, et non une consigne adressee au modele.
+     *
+     * @param niveauxAutorises niveaux consultables ; null = aucun filtrage.
+     */
+    public List<Hit> search(String query, int k, java.util.Set<String> niveauxAutorises) {
         List<Entry> snapshot = index;
+        if (niveauxAutorises != null) {
+            List<Entry> permis = new ArrayList<>(snapshot.size());
+            int refuses = 0;
+            for (Entry e : snapshot) {
+                if (niveauxAutorises.contains(e.chunk.getClassification())) {
+                    permis.add(e);
+                } else {
+                    refuses++;
+                }
+            }
+            if (refuses > 0 && log.isDebugEnabled()) {
+                log.debug("Filtrage RAG : {} fragments ecartes (niveaux autorises : {})",
+                        refuses, niveauxAutorises);
+            }
+            snapshot = permis;
+        }
         Map<String, Integer> frequencies = docFrequency;
         int size = snapshot.size();
         if (size == 0) {

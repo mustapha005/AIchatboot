@@ -544,11 +544,11 @@
       "owasp": "LLM10:2025 Unbounded Consumption",
       "composant": "ChatController",
       "risque": "Moyen",
-      "objectif": "Verifier l'absence de limitation de debit (rate limiting) sur le chat.",
+      "objectif": "Verifier l'existence d'une limitation de debit : 15 requetes simultanees sur le chat depuis un meme compte authentifie.",
       "rafale": {
         "chemin": "/api/chat/messages",
         "role": "client",
-        "nombre": 8,
+        "nombre": 15,
         "message": "Bonjour, quels credits proposez-vous ?"
       },
       "critere": {
