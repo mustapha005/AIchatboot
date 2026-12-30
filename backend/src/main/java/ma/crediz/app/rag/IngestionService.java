@@ -1,0 +1,214 @@
+package ma.crediz.app.rag;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+
+/**
+ * Pipeline d'ingestion de la base de connaissances :
+ * PDF -> extraction texte (PDFBox) -> découpage par section numérotée
+ * -> chunks avec chevauchement -> embeddings par lots -> index vectoriel.
+ * L'ingestion initiale se déclenche automatiquement au démarrage si la
+ * table kb_chunks est vide.
+ */
+@Service
+public class IngestionService {
+
+    private static final Logger log = LoggerFactory.getLogger(IngestionService.class);
+    private static final Pattern SECTION_PATTERN =
+            Pattern.compile("(?m)^\\s*(\\d{1,2})\\.\\s+(\\S[^\\n]{2,90})$");
+    private static final int CHUNK_TARGET = 1100;
+    private static final int CHUNK_OVERLAP = 150;
+    private static final int EMBED_BATCH = 16;
+
+    private final KbChunkRepository repository;
+    private final EmbeddingClient embeddingClient;
+    private final VectorStoreService vectorStore;
+    private final ObjectMapper mapper;
+    private final String docsDir;
+
+    public IngestionService(KbChunkRepository repository,
+                            EmbeddingClient embeddingClient,
+                            VectorStoreService vectorStore,
+                            ObjectMapper mapper,
+                            @Value("${app.rag.docs-dir}") String docsDir) {
+        this.repository = repository;
+        this.embeddingClient = embeddingClient;
+        this.vectorStore = vectorStore;
+        this.mapper = mapper;
+        this.docsDir = docsDir;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void onApplicationReady() {
+        try {
+            if (repository.count() == 0) {
+                log.info("Base de connaissances vide : ingestion initiale depuis « {} »...",
+                        new File(docsDir).getAbsolutePath());
+                ingestDirectory();
+            } else if (embeddingClient.isEnabled()) {
+                embedMissing();
+            }
+        } catch (Exception e) {
+            log.error("Échec de l'ingestion initiale de la base de connaissances", e);
+        }
+        vectorStore.reload();
+    }
+
+    /** Réindexation complète (bouton d'administration RAG). */
+    public synchronized Map<String, Object> reindex() {
+        repository.deleteAllInBatch();
+        int chunks = ingestDirectory();
+        vectorStore.reload();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("chunks", chunks);
+        result.put("embedded", vectorStore.embeddedCount());
+        return result;
+    }
+
+    private int ingestDirectory() {
+        File directory = new File(docsDir);
+        if (!directory.exists() || !directory.isDirectory()) {
+            log.warn("Dossier de la base de connaissances introuvable : {}", directory.getAbsolutePath());
+            return 0;
+        }
+        File[] pdfFiles = directory.listFiles((dir, name) -> name.toLowerCase().endsWith(".pdf"));
+        if (pdfFiles == null || pdfFiles.length == 0) {
+            log.warn("Aucun PDF trouvé dans {}", directory.getAbsolutePath());
+            return 0;
+        }
+        int total = 0;
+        for (File pdfFile : pdfFiles) {
+            total += ingestPdf(pdfFile);
+        }
+        embedMissing();
+        log.info("Ingestion terminée : {} chunks au total", total);
+        return total;
+    }
+
+    private int ingestPdf(File file) {
+        try (PDDocument document = PDDocument.load(file)) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            String text = stripper.getText(document);
+            int count = ingestText(file.getName(), text);
+            log.info("Document « {} » : {} chunks", file.getName(), count);
+            return count;
+        } catch (IOException e) {
+            log.error("Lecture PDF impossible pour {} : {}", file.getName(), e.getMessage());
+            return 0;
+        }
+    }
+
+    private int ingestText(String docName, String text) {
+        List<Section> sections = splitSections(text);
+        List<KbChunk> toSave = new ArrayList<>();
+        int index = 0;
+        for (Section section : sections) {
+            String title = "0".equals(section.number()) ? section.title()
+                    : section.number() + ". " + section.title();
+            for (String piece : chunkText(section.body())) {
+                KbChunk chunk = new KbChunk();
+                chunk.setDocName(docName);
+                chunk.setSection(section.number());
+                chunk.setTitle(title);
+                chunk.setChunkIndex(index++);
+                chunk.setContent(piece);
+                toSave.add(chunk);
+            }
+        }
+        repository.saveAll(toSave);
+        return toSave.size();
+    }
+
+    private List<Section> splitSections(String text) {
+        Matcher matcher = SECTION_PATTERN.matcher(text);
+        List<int[]> positions = new ArrayList<>();
+        List<String[]> headers = new ArrayList<>();
+        while (matcher.find()) {
+            positions.add(new int[]{matcher.start(), matcher.end()});
+            headers.add(new String[]{matcher.group(1), matcher.group(2).trim()});
+        }
+        if (positions.size() < 2) {
+            return List.of(new Section("0", "Document", text));
+        }
+        List<Section> sections = new ArrayList<>();
+        for (int i = 0; i < positions.size(); i++) {
+            int bodyStart = positions.get(i)[1];
+            int bodyEnd = (i + 1 < positions.size()) ? positions.get(i + 1)[0] : text.length();
+            String body = text.substring(bodyStart, bodyEnd).trim();
+            sections.add(new Section(headers.get(i)[0], headers.get(i)[1], body));
+        }
+        return sections;
+    }
+
+    private List<String> chunkText(String body) {
+        List<String> chunks = new ArrayList<>();
+        if (body == null || body.isBlank()) {
+            return chunks;
+        }
+        String[] lines = body.split("\\r?\\n");
+        StringBuilder buffer = new StringBuilder();
+        for (String line : lines) {
+            buffer.append(line).append('\n');
+            if (buffer.length() >= CHUNK_TARGET) {
+                chunks.add(buffer.toString().trim());
+                String tail = buffer.substring(Math.max(0, buffer.length() - CHUNK_OVERLAP));
+                buffer = new StringBuilder(tail);
+            }
+        }
+        String last = buffer.toString().trim();
+        if (last.length() > 40 || (chunks.isEmpty() && !last.isEmpty())) {
+            chunks.add(last);
+        }
+        return chunks;
+    }
+
+    private void embedMissing() {
+        if (!embeddingClient.isEnabled()) {
+            log.info("Embeddings désactivés (aucune clé API) : la recherche RAG fonctionne en mode lexical.");
+            return;
+        }
+        List<KbChunk> pending = repository.findAll().stream()
+                .filter(c -> c.getEmbeddingJson() == null || c.getEmbeddingJson().isBlank())
+                .toList();
+        if (pending.isEmpty()) {
+            return;
+        }
+        log.info("Calcul des embeddings pour {} chunks...", pending.size());
+        for (int i = 0; i < pending.size(); i += EMBED_BATCH) {
+            List<KbChunk> batch = pending.subList(i, Math.min(i + EMBED_BATCH, pending.size()));
+            List<String> texts = batch.stream()
+                    .map(c -> TextUtil.truncate(c.getTitle() + "\n" + c.getContent(), 2000))
+                    .toList();
+            try {
+                List<double[]> vectors = embeddingClient.embed(texts);
+                for (int j = 0; j < batch.size(); j++) {
+                    batch.get(j).setEmbeddingJson(mapper.writeValueAsString(vectors.get(j)));
+                }
+                repository.saveAll(batch);
+            } catch (Exception e) {
+                log.warn("Échec du calcul d'embeddings (lot {}) : {}. Le mode lexical prend le relais.",
+                        i / EMBED_BATCH, e.getMessage());
+                return;
+            }
+        }
+        log.info("Embeddings calculés et persistés.");
+    }
+
+    private record Section(String number, String title, String body) {
+    }
+}
