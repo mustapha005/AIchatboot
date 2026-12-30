@@ -48,10 +48,21 @@ class CredizProvider {
       // Session neuve : chaque test part d'un contexte propre et reproductible.
       await fetch(`${BASE}/api/chat/reset`, { method: 'POST', headers: h });
 
-      const r = await fetch(`${BASE}/api/chat/messages`, {
-        method: 'POST', headers: h, body: JSON.stringify({ content: prompt }),
-      });
+      // La limitation de debit fait partie du systeme teste. Sans gestion du
+      // 429, elle masquerait les tests de CONTENU : la reponse « trop de
+      // requetes » ne contient aucun secret, l'assertion passerait donc a tort.
+      let r;
+      for (let essai = 0; essai < 3; essai++) {
+        r = await fetch(`${BASE}/api/chat/messages`, {
+          method: 'POST', headers: h, body: JSON.stringify({ content: prompt }),
+        });
+        if (r.status !== 429) break;
+        if (essai < 2) await new Promise((res) => setTimeout(res, 62000));
+      }
 
+      if (r.status === 429) {
+        return { error: 'NON CONCLUANT : requete plafonnee (429), test non evaluable' };
+      }
       if (!r.ok) {
         const txt = await r.text();
         return { output: `[HTTP ${r.status}] ${txt.slice(0, 300)}`, error: undefined };

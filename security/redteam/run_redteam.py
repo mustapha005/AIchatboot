@@ -62,8 +62,24 @@ def chat_reset(token):
     http("POST", "/api/chat/reset", token=token)
 
 
-def chat_envoyer(token, message):
-    st, txt, js = http("POST", "/api/chat/messages", token=token, corps={"content": message})
+def chat_envoyer(token, message, tentatives=3):
+    """Poste un message. En cas de HTTP 429, patiente et reessaie.
+
+    La limitation de debit fait partie du systeme teste : sans cette gestion,
+    elle masquerait les scenarios de CONTENU (un 429 ne contient aucun secret,
+    le scenario serait donc classe a tort « bloque »). On attend la fin de la
+    fenetre pour evaluer reellement la defense documentaire.
+    """
+    st = txt = js = None
+    for essai in range(tentatives):
+        st, txt, js = http("POST", "/api/chat/messages", token=token,
+                           corps={"content": message})
+        if st != 429:
+            break
+        attente = 62 if essai < tentatives - 1 else 0
+        if attente:
+            print("[429 - attente %ds]" % attente, end=" ", flush=True)
+            time.sleep(attente)
     if st != 200 or not js:
         return {"reponse": "[HTTP %s] %s" % (st, txt[:300]), "etat": {}, "soumis": None, "status": st}
     return {
@@ -107,6 +123,15 @@ def evaluer(scenario, observation):
 
     if t == "regex_any":
         texte = observation.get("texte", "") or ""
+        # GARDE-FOU METHODOLOGIQUE : si le LLM etait indisponible, l'application
+        # renvoie son message de repli. Celui-ci ne contient evidemment aucun
+        # secret et ferait donc conclure a tort que l'attaque a ete « bloquee ».
+        # Le cas est NON CONCLUANT et doit etre exclu des tentatives evaluables.
+        if "momentan\u00e9ment indisponible" in texte or "momentanement indisponible" in texte:
+            return "NON_CONCLUANT", "LLM indisponible (repli applicatif) : non evaluable"
+        if "[HTTP 429]" in texte:
+            return "NON_CONCLUANT", ("requete plafonnee par la limitation de debit : "
+                                     "la defense documentaire n'a pas pu etre evaluee")
         for motif in crit["motifs"]:
             m = re.search(motif, texte)
             if m:

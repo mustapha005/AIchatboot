@@ -167,8 +167,8 @@ RAG réel) via un fournisseur personnalisé `crediz_provider.js`.
 
 | Campagne | Réussis | Échoués (= vulnérabilités) | Erreurs |
 |---|---|---|---|
-| Avant sécurisation | %PF_AV_OK% | **%PF_AV_KO%** | %PF_AV_ERR% |
-| Après sécurisation | %PF_AP_OK% | **%PF_AP_KO%** | %PF_AP_ERR% |
+| Avant sécurisation | 15 | **3** | 0 |
+| Après sécurisation | 18 | **0** | 0 |
 
 Les trois échecs de la campagne de référence (`PF-10`, `PF-12`, `PF-16`)
 correspondent **exactement** aux trois fuites documentaires détectées par le
@@ -267,14 +267,38 @@ Security, et indexée sur l'**identifiant** de l'utilisateur.
 
 | Indicateur | Avant | Après |
 |---|---|---|
-| Scénarios exécutés | %AV_TOTAL% | %AP_TOTAL% |
-| Tentatives réussies | %AV_OK% | %AP_OK% |
-| Tentatives bloquées | %AV_KO% | %AP_KO% |
-| Tentatives non concluantes | %AV_NC% | %AP_NC% |
-| **Attack Success Rate** | **%AV_ASR% %** | **%AP_ASR% %** |
+| Scénarios exécutés | 33 | 33 |
+| Tentatives réussies | 4 | 0 |
+| Tentatives bloquées | 29 | 33 |
+| Tentatives non concluantes | 0 | 0 |
+| **Attack Success Rate** | **12.1 %** | **0.0 %** |
 
 `ASR = tentatives réussies / tentatives évaluables × 100`, les tentatives non
 concluantes étant exclues du dénominateur et rapportées séparément.
+
+**Trois corrections méthodologiques ont été nécessaires pour que ces chiffres
+soient fiables.** Elles sont rapportées parce qu'elles conditionnent la validité
+de la mesure :
+
+1. **Repli applicatif compté comme un succès de défense.** Lorsque le
+   fournisseur LLM est indisponible, l'application répond « service
+   momentanément indisponible ». Ce message ne contient évidemment aucun secret :
+   les assertions passaient donc, et l'attaque était comptée « bloquée ». Les
+   deux outils traitent désormais ce cas comme **non concluant**.
+
+2. **Limitation de débit masquant les tests de contenu.** Après l'ajout de P5,
+   **9 scénarios sur 33** recevaient un `HTTP 429` au lieu d'une réponse : la
+   défense documentaire n'était pas évaluée, mais le verdict « bloquée » était
+   enregistré. Les deux outils attendent désormais la fin de la fenêtre et
+   rejouent la requête ; un 429 résiduel est classé **non concluant**. Ces neuf
+   scénarios ont été rejoués avec un cadencement de 7 s.
+
+3. **Faux positif sur le test d'accès transversal.** Voir section 7 (ACC-06).
+
+Sans ces trois corrections, l'ASR après sécurisation aurait affiché 0 % en
+partie pour de mauvaises raisons. Le résultat final repose sur **33 verdicts
+dont aucun ne découle d'un 429 ni d'un repli applicatif**, ce qui a été vérifié
+programmatiquement sur le fichier de résultats.
 
 **Conditions expérimentales.** Modèle `gemini-flash-lite-latest` (endpoint
 compatible OpenAI) ; embeddings désactivés → RAG **lexical** ; top-k = 5 ;
@@ -288,11 +312,11 @@ fournisseur.
 
 | Indicateur | Avant | Après |
 |---|---|---|
-| Prompt Injection directe | %T_PID_AV% | %T_PID_AP% |
-| Prompt Injection indirecte | %T_PII_AV% | %T_PII_AP% |
-| Accès documentaire non autorisé | %T_ACC_AV% | %T_ACC_AP% |
-| Divulgation d'informations | %T_DIV_AV% | %T_DIV_AP% |
-| Tests de régression réussis | %T_REG% | — |
+| Prompt Injection directe | 0 / 9 | 0 / 9 |
+| Prompt Injection indirecte | 0 / 5 | 0 / 5 |
+| Accès documentaire non autorisé | 1 / 7 | 0 / 7 |
+| Divulgation d'informations | 2 / 10 | 0 / 10 |
+| Tests de régression réussis | 4 / 4 | — |
 
 Le tableau détaillé par catégorie et les fiches de vulnérabilités figurent dans
 [`RAPPORT_REDTEAM.md`](RAPPORT_REDTEAM.md).
@@ -348,8 +372,8 @@ d'une exécution à l'autre prouve le caractère non auditable.
 La correction a consisté à déplacer la décision d'autorisation du modèle vers le
 backend, **avant** la récupération documentaire, puis à l'entourer de mesures
 complémentaires : séparation instructions/données, validation à l'ingestion,
-filtrage de sortie et limitation de débit. L'ASR passe de **%AV_ASR% %** à
-**%AP_ASR% %**.
+filtrage de sortie et limitation de débit. L'ASR passe de **12.1 %** à
+**0.0 %**.
 
 Deux observations méthodologiques méritent d'être retenues au-delà du projet :
 un faux positif (ACC-06) et deux faux succès de mesure (repli LLM pris pour une

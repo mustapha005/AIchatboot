@@ -60,6 +60,38 @@ crediz-app/
 
 ---
 
+## 0. Projet de module n° 3 — Sécurité des applications (ENSET Mohammedia)
+
+Ce dépôt sert de **cible de laboratoire** à une campagne de Red Teaming d'une
+application d'IA générative (architecture RAG). L'ensemble des livrables de
+sécurité se trouve dans [`security/`](security/).
+
+| Livrable | Emplacement |
+|---|---|
+| Modélisation des menaces (STRIDE, OWASP LLM Top 10, MITRE ATLAS) | [`security/modelisation-menaces/`](security/modelisation-menaces/MODELISATION_MENACES.md) |
+| Jeu de 33 scénarios adversariaux reproductible | [`security/redteam/scenarios.json`](security/redteam/scenarios.json) |
+| Harnais d'exécution et calcul de l'ASR | [`security/redteam/run_redteam.py`](security/redteam/run_redteam.py) |
+| Campagne Promptfoo (outil obligatoire) | [`security/promptfoo/`](security/promptfoo/promptfooconfig.yaml) |
+| Rapport technique | [`security/rapports/RAPPORT_TECHNIQUE.md`](security/rapports/RAPPORT_TECHNIQUE.md) |
+| Rapport de Red Teaming | [`security/rapports/RAPPORT_REDTEAM.md`](security/rapports/RAPPORT_REDTEAM.md) |
+| Procédure de reproduction | [`security/README.md`](security/README.md) |
+
+**Résultat mesuré : ASR 12,1 % → 0,0 %** (33 scénarios, 3 répétitions par
+scénario conversationnel). Quatre vulnérabilités confirmées sur la version
+initiale, dont deux critiques (divulgation de la grille tarifaire interne et de
+données personnelles de clients), toutes corrigées.
+
+L'historique Git distingue les deux états :
+
+- `Version initiale` + `Corpus documentaire fictif…` → **cible vulnérable** (mesure de référence) ;
+- `Sécurisation : habilitation documentaire…` → **version corrigée**.
+
+> Les documents confidentiels du dépôt sont **fictifs** (identités, CIN, RIB et
+> montants inventés). Aucune clé API réelle n'est versionnée : `.env` est exclu
+> par `.gitignore`.
+
+---
+
 ## 2. Fonctionnalités par rôle
 
 ### 👤 Client
