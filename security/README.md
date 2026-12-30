@@ -30,7 +30,10 @@ security/
 └── rapports/
     ├── RAPPORT_TECHNIQUE.md           rapport technique (15 sections du sujet)
     ├── RAPPORT_REDTEAM.md             fiches de vulnérabilités + ASR
-    └── RAPPORT_SCAN_DEPENDANCES.md    scan Trivy : CVE, secrets, conteneurs
+    ├── RAPPORT_SCAN_DEPENDANCES.md    scan Trivy : CVE, secrets, conteneurs
+    └── JOURNAL_DES_TRAVAUX.md         journal détaillé de l'ensemble des travaux
+└── soutenance/
+    └── CREDIZ_soutenance.pptx         support de soutenance (8 diapositives, 10 min)
 ```
 
 À la racine du dépôt, trois fichiers complètent ce dossier :

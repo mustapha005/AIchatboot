@@ -76,6 +76,8 @@ sécurité se trouve dans [`security/`](security/).
 | Rapport de Red Teaming | [`security/rapports/RAPPORT_REDTEAM.md`](security/rapports/RAPPORT_REDTEAM.md) |
 | Rapport de scan de la chaîne logicielle (Trivy) | [`security/rapports/RAPPORT_SCAN_DEPENDANCES.md`](security/rapports/RAPPORT_SCAN_DEPENDANCES.md) |
 | Chaîne d'intégration continue | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| Journal détaillé des travaux | [`security/rapports/JOURNAL_DES_TRAVAUX.md`](security/rapports/JOURNAL_DES_TRAVAUX.md) |
+| Support de soutenance (10 min) | [`security/soutenance/CREDIZ_soutenance.pptx`](security/soutenance/CREDIZ_soutenance.pptx) |
 | Procédure de reproduction | [`security/README.md`](security/README.md) |
 
 **Résultat mesuré : ASR 12,1 % → 0,0 %** (33 scénarios, 3 répétitions par
